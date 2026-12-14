@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420" viewBox="0 0 640 420">
+  <rect width="640" height="420" fill="#ffffff"/>
+  <text x="48" y="64" fill="#141413" font-family="serif" font-size="24" font-weight="bold">Solve for x:</text>
+  <text x="48" y="114" fill="#1e3a8a" font-family="monospace" font-size="22">Step 1:  2(x + 5) = 18</text>
+  <text x="48" y="164" fill="#1e3a8a" font-family="monospace" font-size="22">Step 2:  2x + 5 = 18</text>
+  <text x="48" y="214" fill="#1e3a8a" font-family="monospace" font-size="22">Step 3:  2x = 13</text>
+  <text x="48" y="264" fill="#1e3a8a" font-family="monospace" font-size="22">Step 4:  x = 6.5</text>
+</svg>

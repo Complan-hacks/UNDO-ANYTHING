@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420" viewBox="0 0 640 420">
+  <rect width="640" height="420" fill="#fafaf8"/>
+  <ellipse cx="220" cy="340" rx="85" ry="18" fill="#27272a"/>
+  <line x1="220" y1="330" x2="170" y2="200" stroke="#3f3f46" stroke-width="10"/>
+  <circle cx="170" cy="200" r="11" fill="#d97706"/>
+  <line x1="170" y1="200" x2="320" y2="110" stroke="#3f3f46" stroke-width="9"/>
+  <circle cx="320" cy="110" r="11" fill="#d97706"/>
+  <polygon points="320,110 430,145 390,210" fill="#52525b"/>
+  <circle cx="405" cy="175" r="18" fill="#fef08a"/>
+  <text x="320" y="392" text-anchor="middle" fill="#5c5b56" font-family="sans-serif" font-size="14">Articulated desk lamp with weighted base, pivot joints, and shade</text>
+</svg>

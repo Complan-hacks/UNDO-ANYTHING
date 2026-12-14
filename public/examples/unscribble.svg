@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="420" viewBox="0 0 680 420">
+  <rect width="680" height="420" fill="#fffef7"/>
+  <line x1="40" y1="80" x2="640" y2="80" stroke="#cbd5e1" stroke-width="1"/>
+  <line x1="40" y1="140" x2="640" y2="140" stroke="#cbd5e1" stroke-width="1"/>
+  <line x1="40" y1="200" x2="640" y2="200" stroke="#cbd5e1" stroke-width="1"/>
+  <line x1="40" y1="260" x2="640" y2="260" stroke="#cbd5e1" stroke-width="1"/>
+  <line x1="40" y1="320" x2="640" y2="320" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="64" y="70" fill="#1e3a8a" font-family="cursive, Georgia, serif" font-size="26" font-style="italic">Project Kickoff Notes - Oct 12</text>
+  <text x="64" y="130" fill="#1e3a8a" font-family="cursive, Georgia, serif" font-size="22" font-style="italic">- Finalize API schema by Wednesday</text>
+  <text x="64" y="190" fill="#1e3a8a" font-family="cursive, Georgia, serif" font-size="22" font-style="italic">- Check 8 MB upload limit on /api/undo</text>
+  <text x="64" y="250" fill="#1e3a8a" font-family="cursive, Georgia, serif" font-size="22" font-style="italic">- Call Sam @ 4:30 PM re: test data</text>
+</svg>

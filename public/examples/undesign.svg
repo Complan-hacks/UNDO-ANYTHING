@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="460" viewBox="0 0 760 460">
+  <rect width="760" height="460" fill="#fafaf8"/>
+  <rect x="0" y="0" width="760" height="54" fill="#ffffff" stroke="#e4e3de"/>
+  <text x="28" y="33" fill="#141413" font-family="sans-serif" font-size="16" font-weight="bold">AcmeMetrics</text>
+  <rect x="640" y="14" width="90" height="26" rx="4" fill="#1d4ed8"/>
+  <text x="685" y="31" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="12">Sign up</text>
+  <rect x="28" y="76" width="160" height="356" rx="6" fill="#ffffff" stroke="#e4e3de"/>
+  <rect x="208" y="76" width="524" height="120" rx="6" fill="#ffffff" stroke="#e4e3de"/>
+  <text x="232" y="122" fill="#141413" font-family="sans-serif" font-size="22" font-weight="bold">Weekly Usage Overview</text>
+  <rect x="208" y="216" width="164" height="110" rx="6" fill="#ffffff" stroke="#e4e3de"/>
+  <rect x="388" y="216" width="164" height="110" rx="6" fill="#ffffff" stroke="#e4e3de"/>
+  <rect x="568" y="216" width="164" height="110" rx="6" fill="#ffffff" stroke="#e4e3de"/>
+  <rect x="208" y="344" width="524" height="88" rx="6" fill="#ffffff" stroke="#e4e3de"/>
+</svg>

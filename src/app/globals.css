@@ -1,0 +1,195 @@
+@import "tailwindcss";
+
+:root {
+  --lav: #b8a1ff;
+  --lime: #d9ff5b;
+  --pink: #ff90e8;
+  --sun: #ffd23f;
+  --white: #ffffff;
+  --paper: #fafaf8;
+  --ink: #000000;
+  --bw: 3px;
+  --sh: 6px;
+}
+
+@theme inline {
+  --color-background: var(--white);
+  --color-foreground: var(--ink);
+  --font-sans: var(--font-epilogue);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background-color: var(--white);
+  color: var(--ink);
+  font-family: var(--font-epilogue), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  overflow-x: clip;
+}
+
+::selection {
+  background-color: var(--lime);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 3px dashed var(--ink);
+  outline-offset: 3px;
+}
+
+/* Neubrutalist graph paper grid background (no gradients, pure grid lines) */
+.nb-grid-lav {
+  background-color: var(--lav);
+  background-image:
+    linear-gradient(rgba(0, 0, 0, 0.1) 1.5px, transparent 1.5px),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.1) 1.5px, transparent 1.5px);
+  background-size: 48px 48px;
+  background-position: -1px -1px;
+}
+
+.nb-grid-white {
+  background-color: var(--white);
+  background-image:
+    linear-gradient(rgba(0, 0, 0, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.06) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* Outlined display text */
+.nb-stroke-white {
+  color: var(--white);
+  -webkit-text-stroke: 3px var(--ink);
+  paint-order: stroke fill;
+  text-shadow: 5px 5px 0 var(--ink);
+}
+
+.nb-stroke-big {
+  color: var(--white);
+  -webkit-text-stroke: 4px var(--ink);
+  paint-order: stroke fill;
+}
+
+/* Pressable button & card physics */
+.nb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 3px solid var(--ink);
+  box-shadow: 5px 5px 0 var(--ink);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  cursor: pointer;
+}
+
+.nb-btn:hover:not(:disabled) {
+  transform: translate(-2px, -2px);
+  box-shadow: 7px 7px 0 var(--ink);
+}
+
+.nb-btn:active:not(:disabled) {
+  transform: translate(5px, 5px);
+  box-shadow: 0 0 0 var(--ink);
+}
+
+.nb-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.nb-card {
+  background-color: var(--white);
+  border: 3px solid var(--ink);
+  box-shadow: 6px 6px 0 var(--ink);
+}
+
+.nb-card-hover {
+  background-color: var(--white);
+  border: 3px solid var(--ink);
+  box-shadow: 6px 6px 0 var(--ink);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.nb-card-hover:hover {
+  transform: translate(-3px, -3px);
+  box-shadow: 9px 9px 0 var(--ink);
+}
+
+.nb-input {
+  border: 3px solid var(--ink);
+  background-color: var(--white);
+  box-shadow: 4px 4px 0 var(--ink);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+}
+
+.nb-input:focus {
+  outline: none;
+  background-color: #fefff0;
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+/* Ticker tape marquee */
+.nb-tape {
+  background: var(--ink);
+  color: var(--white);
+  border-bottom: 3px solid var(--ink);
+  overflow: hidden;
+  padding: 16px 0;
+}
+
+.nb-tape-track {
+  display: flex;
+  width: max-content;
+  animation: nb-tape-scroll 34s linear infinite;
+}
+
+.nb-tape-set {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  padding-right: 26px;
+  font-weight: 900;
+  font-size: 26px;
+  line-height: 1;
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.nb-spark {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+}
+
+@keyframes nb-tape-scroll {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* Floating 3D bobbing animation */
+@keyframes nb-bob {
+  50% {
+    transform: translateY(-9px) rotate(2.5deg);
+  }
+}
+
+.nb-bob {
+  animation: nb-bob 5.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nb-tape-track,
+  .nb-bob {
+    animation: none !important;
+  }
+  .nb-btn,
+  .nb-card-hover,
+  .nb-input {
+    transition: none !important;
+  }
+}
