@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { TOOLS } from "@/config/tools";
 import { RotateCcw } from "lucide-react";
 
 interface DragOffset {
@@ -126,7 +127,7 @@ export function HeroDesktop() {
           }`}
         >
           <span className="text-sm sm:text-base">
-            40 Tools
+            {TOOLS.length} Tools
             <small className="mt-1 block text-[9px] tracking-[0.08em]">
               Zero login
             </small>

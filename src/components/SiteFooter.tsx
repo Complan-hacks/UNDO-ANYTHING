@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { TOOLS } from "@/config/tools";
+
 export function SiteFooter() {
   return (
     <footer className="mt-0 border-t-[3px] border-black bg-black text-white">
@@ -14,7 +16,7 @@ export function SiteFooter() {
         <div className="mt-8 flex flex-col gap-4 border-t-[3px] border-white pt-6 text-xs sm:flex-row sm:items-center sm:justify-between sm:text-sm">
           <div className="space-y-1 font-semibold text-white/90">
             <p>
-              40 single-purpose undo utilities. No login, no database, 8 MB max file size.
+              {TOOLS.length} single-purpose undo utilities. No login, no database, 8 MB max file size.
             </p>
             <p className="text-xs text-white/70">
               AI tools send input to Google Gemini via /api/undo. Browser tools keep files on your device.
@@ -32,7 +34,7 @@ export function SiteFooter() {
               href="/#all-tools"
               className="border-2 border-white px-3 py-1.5 hover:border-[#ff90e8] hover:bg-[#ff90e8] hover:text-black transition-colors"
             >
-              All 40 tools
+              All {TOOLS.length} tools
             </Link>
             <a
               href="https://woopicx.com"

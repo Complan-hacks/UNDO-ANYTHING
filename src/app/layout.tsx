@@ -16,9 +16,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Undo Anything — 40 tools to break things back down",
+  title: "Undo Anything — Tools to break finished things back down",
   description:
-    "Take a finished thing—text, images, PDFs, audio, or numbers—and break it back down into plain parts.",
+    "Take a finished thing—text, images, videos, links, PDFs, audio, or numbers—and break it back down into plain parts.",
 };
 
 export default function RootLayout({

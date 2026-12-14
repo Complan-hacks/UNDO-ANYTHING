@@ -26,7 +26,7 @@ export function SiteHeader() {
             href="/#all-tools"
             className="border-[3px] border-transparent px-3.5 py-2 text-sm font-bold text-black hover:border-black hover:bg-[#d9ff5b] transition-colors"
           >
-            All 40 Tools
+            All Tools
           </Link>
           <Link
             href="/tools/unscan"

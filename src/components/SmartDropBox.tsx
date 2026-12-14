@@ -26,12 +26,17 @@ interface SuggestionItem {
   reason: string;
 }
 
-type DetectedKind = "text" | "image" | "pdf" | "audio";
+type DetectedKind = "text" | "image" | "pdf" | "audio" | "video";
 
 function heuristicTextSuggestions(text: string): SuggestionItem[] {
   const lower = text.toLowerCase();
   const picks: Array<{ id: string; reason: string }> = [];
 
+  if (/^https?:\/\/\S+$/i.test(text.trim())) {
+    picks.push({ id: "unshort", reason: "Reveal the real destination behind a link." });
+    picks.push({ id: "unclickbait", reason: "Read the linked page and get the direct answer." });
+    picks.push({ id: "unasset", reason: "Extract images, icons, and files from this URL." });
+  }
   if (/\b\d+\/\d+\b/.test(text) || /@\w+/.test(text)) {
     picks.push({ id: "unthread", reason: "Looks like numbered or social thread posts." });
   }
@@ -189,13 +194,34 @@ export function SmartDropBox() {
         return;
       }
 
+      if (mime.startsWith("video/") || /\.(mp4|webm|mov|m4v)$/i.test(nameLower)) {
+        setDetectedKind("video");
+        setDroppedFile(nextFile);
+        setSummary(`Detected a video file (${nextFile.name}).`);
+        const videoPicks: Array<{ id: string; reason: string }> = [
+          { id: "unrecord", reason: "Turn this screen recording into step-by-step instructions." },
+          { id: "unsing", reason: "Transcribe spoken words or vocals from the audio track." },
+          { id: "unbeat", reason: "Measure the tempo (BPM) of any music track." },
+        ];
+        setSuggestions(
+          videoPicks
+            .map((p) => {
+              const tool = getToolById(p.id);
+              return tool ? { tool, reason: p.reason } : null;
+            })
+            .filter((x): x is SuggestionItem => x !== null)
+        );
+        return;
+      }
+
       if (mime.startsWith("audio/") || /\.(mp3|wav|ogg|m4a|flac|aac|webm)$/i.test(nameLower)) {
         setDetectedKind("audio");
         setDroppedFile(nextFile);
-        setSummary(`Detected an audio file (${nextFile.name}) — handled locally in your browser.`);
+        setSummary(`Detected an audio file (${nextFile.name}).`);
         const audioPicks: Array<{ id: string; reason: string }> = [
-          { id: "unspeed", reason: "Change playback speed and export a restored WAV." },
-          { id: "untone", reason: "Detect the dominant frequency (Hz) and musical note." },
+          { id: "unsing", reason: "Transcribe sung vocals or speech into written lyrics." },
+          { id: "unbeat", reason: "Measure tempo (BPM) with a synced metronome preview." },
+          { id: "unnoise", reason: "Strip background hiss and hum locally in your browser." },
         ];
         setSuggestions(
           audioPicks
@@ -351,7 +377,11 @@ export function SmartDropBox() {
         targetToolId: tool.id,
       };
 
-      if (tool.inputType === "text" || tool.inputType === "text-or-image") {
+      if (
+        tool.inputType === "text" ||
+        tool.inputType === "text-or-image" ||
+        tool.inputType === "url"
+      ) {
         if (textInput.trim()) {
           payload.text = textInput.trim();
         } else if (extractedPdfText && detectedKind === "pdf") {
@@ -364,7 +394,8 @@ export function SmartDropBox() {
         (tool.inputType === "image" ||
           tool.inputType === "text-or-image" ||
           tool.inputType === "pdf" ||
-          tool.inputType === "audio") &&
+          tool.inputType === "audio" ||
+          tool.inputType === "video") &&
         droppedFile.size <= 3.5 * 1024 * 1024
       ) {
         payload.fileDataUrl = await fileToDataUrl(droppedFile);
@@ -497,7 +528,7 @@ export function SmartDropBox() {
                 </span>
                 <input
                   type="file"
-                  accept="image/*,application/pdf,.pdf,audio/*,.txt,.md,.json,.js,.ts,.py,.csv"
+                  accept="image/*,video/*,application/pdf,.pdf,audio/*,.txt,.md,.json,.js,.ts,.py,.csv"
                   className="sr-only"
                   onChange={(e) => {
                     const f = e.target.files?.[0] ?? null;

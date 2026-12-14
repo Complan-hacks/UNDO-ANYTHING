@@ -10,6 +10,7 @@ import {
   Copy,
   Cpu,
   Download,
+  Globe,
   HardDrive,
   Info,
   Loader2,
@@ -30,6 +31,17 @@ import {
   UntagOutput,
   UntoneOutput,
 } from "@/components/BrowserToolOutputs";
+import {
+  ElaForensicsCard,
+  ImageCompareOutput,
+  UnassetOutput,
+  UnbeatOutput,
+  UnchordOutput,
+  UnmixOutput,
+  UnnoiseOutput,
+  UnsearchLinksCard,
+  UnshortOutput,
+} from "@/components/Batch2Outputs";
 import type { OpenFoodFactsSummary } from "@/lib/openFoodFacts";
 import { urlToImageFile } from "@/lib/imageToPngFile";
 import {
@@ -40,15 +52,34 @@ import {
 import { unthreadText } from "@/lib/browser-tools/unthread";
 import { calculateUnprice, type UnpriceResult } from "@/lib/browser-tools/unprice";
 import { solveUnloanByBisection, type UnloanResult } from "@/lib/browser-tools/unloan";
-import { detectDominantTone, type UntoneResult } from "@/lib/browser-tools/audio";
 import {
+  denoiseAudioBuffer,
+  detectBpm,
+  detectChords,
+  detectDominantTone,
+  separateStereoMidSide,
+  type UnbeatResult,
+  type UnchordResult,
+  type UnmixResult,
+  type UnnoiseResult,
+  type UntoneResult,
+} from "@/lib/browser-tools/audio";
+import {
+  computeErrorLevelAnalysis,
   decodeQrFromImage,
   extractPaletteFromImage,
   inspectAndStripImage,
+  neutralizeFilter,
+  restoreFadedPhoto,
+  upscaleAndSharpenImage,
+  type ElaForensicsResult,
   type PaletteSwatch,
+  type ProcessedImageResult,
   type QrScanResult,
   type UntagResult,
 } from "@/lib/browser-tools/imageTools";
+import { extractVideoKeyframes, type ExtractedVideoFrame } from "@/lib/browser-tools/video";
+import type { ExtractedAsset, RedirectHop } from "@/app/api/net-undo/route";
 
 const MAX_FILE_BYTES = 8 * 1024 * 1024; // 8 MB
 
@@ -71,6 +102,7 @@ export function ToolRunner({ tool }: { tool: ToolConfig }) {
   const [extraContext, setExtraContext] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
+  const [upscaleFactor, setUpscaleFactor] = useState<2 | 4>(2);
 
   // Number inputs for Unprice / Unloan
   const [sellingPrice, setSellingPrice] = useState("");
@@ -98,9 +130,30 @@ export function ToolRunner({ tool }: { tool: ToolConfig }) {
   const [unscanResult, setUnscanResult] = useState<QrScanResult | null>(null);
   const [unpaletteSwatches, setUnpaletteSwatches] = useState<PaletteSwatch[]>([]);
   const [showGradientPicker, setShowGradientPicker] = useState(false);
+
+  // Batch 2 results
+  const [unshortData, setUnshortData] = useState<{
+    finalUrl: string;
+    hostname: string;
+    protocol: string;
+    hops: RedirectHop[];
+  } | null>(null);
+  const [unassetData, setUnassetData] = useState<{
+    finalUrl: string;
+    pageTitle: string;
+    assets: ExtractedAsset[];
+    inlineSvgCount: number;
+  } | null>(null);
+  const [unbeatResult, setUnbeatResult] = useState<UnbeatResult | null>(null);
+  const [unnoiseResult, setUnnoiseResult] = useState<UnnoiseResult | null>(null);
+  const [unmixResult, setUnmixResult] = useState<UnmixResult | null>(null);
+  const [unchordResult, setUnchordResult] = useState<UnchordResult | null>(null);
+  const [processedImage, setProcessedImage] = useState<ProcessedImageResult | null>(null);
+  const [elaResult, setElaResult] = useState<ElaForensicsResult | null>(null);
+  const [videoFrames, setVideoFrames] = useState<ExtractedVideoFrame[]>([]);
   const [copied, setCopied] = useState(false);
 
-  const isComingSoon = tool.status === "coming_soon";
+  const isBeta = tool.status === "beta";
 
   useEffect(() => {
     let cancelled = false;
@@ -120,7 +173,9 @@ export function ToolRunner({ tool }: { tool: ToolConfig }) {
 
         if (
           parsed.text &&
-          (tool.inputType === "text" || tool.inputType === "text-or-image")
+          (tool.inputType === "text" ||
+            tool.inputType === "text-or-image" ||
+            tool.inputType === "url")
         ) {
           await Promise.resolve();
           if (!cancelled) setTextInput(parsed.text);
@@ -161,6 +216,15 @@ export function ToolRunner({ tool }: { tool: ToolConfig }) {
     setUnscanResult(null);
     setUnpaletteSwatches([]);
     setShowGradientPicker(false);
+    setUnshortData(null);
+    setUnassetData(null);
+    setUnbeatResult(null);
+    setUnnoiseResult(null);
+    setUnmixResult(null);
+    setUnchordResult(null);
+    setProcessedImage(null);
+    setElaResult(null);
+    setVideoFrames([]);
     setCopied(false);
   }
 
@@ -210,23 +274,21 @@ export function ToolRunner({ tool }: { tool: ToolConfig }) {
         setFile(pngFile);
         setImagePreviewUrl(URL.createObjectURL(pngFile));
       }
-      if (tool.exampleInput.sampleType === "pdf") {
-        const res = await fetch("/examples/sample-unbind.pdf");
-        if (!res.ok) throw new Error("Failed to load sample PDF.");
+      const sampleMap: Record<string, { url: string; name: string; mime: string }> = {
+        pdf: { url: "/examples/sample-unbind.pdf", name: "sample-unbind.pdf", mime: "application/pdf" },
+        "audio-speed": { url: "/examples/sample-unspeed.wav", name: "sample-unspeed.wav", mime: "audio/wav" },
+        "audio-tone": { url: "/examples/sample-untone.wav", name: "sample-untone.wav", mime: "audio/wav" },
+        "audio-beat": { url: "/examples/sample-unbeat.wav", name: "sample-unbeat.wav", mime: "audio/wav" },
+        "audio-noise": { url: "/examples/sample-unnoise.wav", name: "sample-unnoise.wav", mime: "audio/wav" },
+        "audio-mix": { url: "/examples/sample-unmix.wav", name: "sample-unmix.wav", mime: "audio/wav" },
+        "audio-chord": { url: "/examples/sample-unchord.wav", name: "sample-unchord.wav", mime: "audio/wav" },
+      };
+      if (tool.exampleInput.sampleType && sampleMap[tool.exampleInput.sampleType]) {
+        const spec = sampleMap[tool.exampleInput.sampleType];
+        const res = await fetch(spec.url);
+        if (!res.ok) throw new Error(`Failed to load ${spec.name}.`);
         const blob = await res.blob();
-        setFile(new File([blob], "sample-unbind.pdf", { type: "application/pdf" }));
-      }
-      if (tool.exampleInput.sampleType === "audio-speed") {
-        const res = await fetch("/examples/sample-unspeed.wav");
-        if (!res.ok) throw new Error("Failed to load sample audio.");
-        const blob = await res.blob();
-        setFile(new File([blob], "sample-unspeed.wav", { type: "audio/wav" }));
-      }
-      if (tool.exampleInput.sampleType === "audio-tone") {
-        const res = await fetch("/examples/sample-untone.wav");
-        if (!res.ok) throw new Error("Failed to load sample tone.");
-        const blob = await res.blob();
-        setFile(new File([blob], "sample-untone.wav", { type: "audio/wav" }));
+        setFile(new File([blob], spec.name, { type: spec.mime }));
       }
     } catch (err) {
       setError(
@@ -275,17 +337,58 @@ export function ToolRunner({ tool }: { tool: ToolConfig }) {
 
   async function handleRun() {
     clearResults();
-    if (isComingSoon) {
+    if (isBeta) {
       setError(
-        `${tool.name} is marked "Coming soon" and will be activated in a later build phase.`
+        `${tool.name} is in Beta test and requires generative image synthesis quota unavailable on the current free tier.`
       );
       return;
     }
 
     setIsLoading(true);
     try {
+      // =====================================================
+      // SERVER NETWORK TOOLS (NO AI)
+      // =====================================================
+      if (tool.engine === "server") {
+        if (!textInput.trim()) {
+          throw new Error("Please enter a URL starting with http:// or https://.");
+        }
+        const res = await fetch("/api/net-undo", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mode: tool.id, url: textInput.trim() }),
+        });
+        const payload = (await res.json()) as Record<string, unknown>;
+        if (!res.ok) {
+          throw new Error(String(payload.error ?? `Request failed (${res.status}).`));
+        }
+        if (tool.id === "unshort") {
+          setUnshortData(
+            payload as {
+              finalUrl: string;
+              hostname: string;
+              protocol: string;
+              hops: RedirectHop[];
+            }
+          );
+        } else if (tool.id === "unasset") {
+          setUnassetData(
+            payload as {
+              finalUrl: string;
+              pageTitle: string;
+              assets: ExtractedAsset[];
+              inlineSvgCount: number;
+            }
+          );
+        }
+        return;
+      }
+
+      // =====================================================
+      // AI TOOLS
+      // =====================================================
       if (tool.engine === "ai") {
-        if (tool.inputType === "text" && !textInput.trim()) {
+        if ((tool.inputType === "text" || tool.inputType === "url") && !textInput.trim()) {
           throw new Error("Please enter some text before clicking Undo.");
         }
         if (tool.inputType === "image" && !file) {
@@ -294,12 +397,41 @@ export function ToolRunner({ tool }: { tool: ToolConfig }) {
         if (tool.inputType === "text-or-image" && !textInput.trim() && !file) {
           throw new Error("Please enter a product name/barcode or upload a photo.");
         }
+        if (tool.inputType === "audio" && !file) {
+          throw new Error("Please upload an audio file before clicking Undo.");
+        }
 
         const form = new FormData();
         form.append("toolId", tool.id);
         if (textInput.trim()) form.append("text", textInput.trim());
         if (extraContext.trim()) form.append("extraContext", extraContext.trim());
-        if (file) form.append("file", file);
+
+        if (tool.id === "unrecord") {
+          if (!file) {
+            throw new Error("Please upload an MP4 or WebM screen recording first.");
+          }
+          const frames = await extractVideoKeyframes(file, 6);
+          setVideoFrames(frames);
+          for (const fr of frames) {
+            form.append("frames", fr.file);
+          }
+          form.append(
+            "extraContext",
+            [
+              extraContext.trim(),
+              `Keyframes captured at: ${frames.map((f) => f.label).join(", ")}`,
+            ]
+              .filter(Boolean)
+              .join(" | ")
+          );
+        } else if (file) {
+          form.append("file", file);
+        }
+
+        if (tool.id === "unfake" && file) {
+          const ela = await computeErrorLevelAnalysis(file);
+          setElaResult(ela);
+        }
 
         const res = await fetch("/api/undo", {
           method: "POST",
@@ -325,6 +457,9 @@ export function ToolRunner({ tool }: { tool: ToolConfig }) {
         return;
       }
 
+      // =====================================================
+      // BROWSER-ONLY TOOLS (NO AI, FILES STAY ON DEVICE)
+      // =====================================================
       if (tool.id === "unthread") {
         if (!textInput.trim()) {
           throw new Error("Please paste thread posts before clicking Undo.");
@@ -365,18 +500,13 @@ export function ToolRunner({ tool }: { tool: ToolConfig }) {
       }
 
       if (tool.id === "unspeed") {
-        if (!file) {
-          throw new Error("Please choose an audio file (or click Try an example) first.");
-        }
-        const audioBuf = await decodeUploadedAudio(file);
-        setDecodedAudioBuffer(audioBuf);
+        if (!file) throw new Error("Please choose an audio file first.");
+        setDecodedAudioBuffer(await decodeUploadedAudio(file));
         return;
       }
 
       if (tool.id === "untone") {
-        if (!file) {
-          throw new Error("Please choose an audio file (or click Try an example) first.");
-        }
+        if (!file) throw new Error("Please choose an audio file first.");
         const audioBuf = await decodeUploadedAudio(file);
         const tone = detectDominantTone(audioBuf);
         setDecodedAudioBuffer(audioBuf);
@@ -384,49 +514,82 @@ export function ToolRunner({ tool }: { tool: ToolConfig }) {
         return;
       }
 
+      if (tool.id === "unbeat") {
+        if (!file) throw new Error("Please choose an audio file first.");
+        const audioBuf = await decodeUploadedAudio(file);
+        setUnbeatResult(detectBpm(audioBuf));
+        return;
+      }
+
+      if (tool.id === "unnoise") {
+        if (!file) throw new Error("Please choose an audio file first.");
+        const audioBuf = await decodeUploadedAudio(file);
+        const denoised = await denoiseAudioBuffer(audioBuf, 1.0);
+        setDecodedAudioBuffer(audioBuf);
+        setUnnoiseResult(denoised);
+        return;
+      }
+
+      if (tool.id === "unmix") {
+        if (!file) throw new Error("Please choose a stereo audio file first.");
+        const audioBuf = await decodeUploadedAudio(file);
+        setUnmixResult(separateStereoMidSide(audioBuf));
+        return;
+      }
+
+      if (tool.id === "unchord") {
+        if (!file) throw new Error("Please choose an audio file first.");
+        const audioBuf = await decodeUploadedAudio(file);
+        setUnchordResult(detectChords(audioBuf));
+        return;
+      }
+
       if (tool.id === "untag") {
-        if (!file) {
-          throw new Error("Please choose an image file (or click Try an example) first.");
-        }
-        const res = await inspectAndStripImage(file);
-        setUntagResult(res);
+        if (!file) throw new Error("Please choose an image file first.");
+        setUntagResult(await inspectAndStripImage(file));
         return;
       }
 
       if (tool.id === "unscan") {
-        if (!file) {
-          throw new Error("Please choose an image containing a QR code first.");
-        }
-        const res = await decodeQrFromImage(file);
-        setUnscanResult(res);
+        if (!file) throw new Error("Please choose an image containing a QR code first.");
+        setUnscanResult(await decodeQrFromImage(file));
         return;
       }
 
       if (tool.id === "unpalette") {
-        if (!file) {
-          throw new Error("Please choose an image file (or click Try an example) first.");
-        }
-        const swatches = await extractPaletteFromImage(file, 6);
-        setUnpaletteSwatches(swatches);
+        if (!file) throw new Error("Please choose an image file first.");
+        setUnpaletteSwatches(await extractPaletteFromImage(file, 6));
         return;
       }
 
       if (tool.id === "ungradient") {
-        if (!imagePreviewUrl) {
-          throw new Error("Please choose an image file (or click Try an example) first.");
-        }
+        if (!imagePreviewUrl) throw new Error("Please choose an image file first.");
         setShowGradientPicker(true);
         return;
       }
 
+      if (tool.id === "unshrink") {
+        if (!file) throw new Error("Please choose an image file first.");
+        setProcessedImage(await upscaleAndSharpenImage(file, upscaleFactor));
+        return;
+      }
+
+      if (tool.id === "unfade") {
+        if (!file) throw new Error("Please choose an image file first.");
+        setProcessedImage(await restoreFadedPhoto(file));
+        return;
+      }
+
+      if (tool.id === "unfilter") {
+        if (!file) throw new Error("Please choose an image file first.");
+        setProcessedImage(await neutralizeFilter(file));
+        return;
+      }
+
       if (tool.id === "unbind") {
-        if (!file) {
-          throw new Error("Please select a PDF file (or click Try an example) first.");
-        }
+        if (!file) throw new Error("Please select a PDF file first.");
         const pages = await renderPdfToPages(file);
-        if (pages.length === 0) {
-          throw new Error("This PDF has zero pages.");
-        }
+        if (pages.length === 0) throw new Error("This PDF has zero pages.");
         setPdfPages(pages);
         return;
       }
@@ -493,29 +656,37 @@ export function ToolRunner({ tool }: { tool: ToolConfig }) {
         ? "application/pdf,.pdf"
         : tool.inputType === "audio"
           ? "audio/*"
-          : undefined;
+          : tool.inputType === "video"
+            ? "video/*"
+            : undefined;
 
   const headerBarColor =
-    tool.engine === "browser" ? "bg-[#d9ff5b]" : "bg-[#b8a1ff]";
+    tool.engine === "browser"
+      ? "bg-[#d9ff5b]"
+      : tool.engine === "server"
+        ? "bg-[#ffd23f]"
+        : "bg-[#b8a1ff]";
+
+  const hasExample = Boolean(
+    tool.exampleInput.text ||
+      tool.exampleInput.imageUrl ||
+      tool.exampleInput.sampleType ||
+      tool.exampleInput.fields
+  );
 
   return (
     <div className="nb-grid-white min-h-[75vh] py-8 sm:py-10">
       <div className="mx-auto max-w-4xl px-4 sm:px-6">
-        {/* Top Back Bar */}
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-          <Link
-            href="/"
-            className="nb-btn bg-white px-3.5 py-2 text-xs text-black"
-          >
+          <Link href="/" className="nb-btn bg-white px-3.5 py-2 text-xs text-black">
             <ArrowLeft className="h-3.5 w-3.5" strokeWidth={2.75} />
-            <span>All 40 tools</span>
+            <span>All tools</span>
           </Link>
           <span className="border-2 border-black bg-[#ffd23f] px-3 py-1 text-xs font-black uppercase tracking-wider text-black">
             {tool.category}
           </span>
         </div>
 
-        {/* Tool Header Window */}
         <div className="nb-card">
           <div
             className={`flex flex-wrap items-center justify-between gap-2 border-b-[3px] border-black px-4 py-2.5 ${headerBarColor}`}
@@ -535,6 +706,11 @@ export function ToolRunner({ tool }: { tool: ToolConfig }) {
                 <>
                   <HardDrive className="h-3 w-3" />
                   <span>Browser only (no AI)</span>
+                </>
+              ) : tool.engine === "server" ? (
+                <>
+                  <Globe className="h-3 w-3" />
+                  <span>Server URL fetch (no AI)</span>
                 </>
               ) : (
                 <>
@@ -556,9 +732,9 @@ export function ToolRunner({ tool }: { tool: ToolConfig }) {
                     <h1 className="text-3xl font-black uppercase tracking-[-0.04em] text-black">
                       {tool.name}
                     </h1>
-                    {isComingSoon && (
-                      <span className="border-2 border-black bg-[#ff90e8] px-2 py-0.5 text-xs font-black uppercase">
-                        Coming soon
+                    {isBeta && (
+                      <span className="border-2 border-black bg-[#ffd23f] px-2 py-0.5 text-xs font-black uppercase">
+                        Beta test
                       </span>
                     )}
                   </div>
@@ -581,8 +757,10 @@ export function ToolRunner({ tool }: { tool: ToolConfig }) {
               <div className="space-y-1">
                 <p>
                   {tool.engine === "ai"
-                    ? "This AI tool sends your input to Google Gemini via /api/undo. Do not upload sensitive personal secrets."
-                    : "This tool runs locally in your browser. Files and numbers never leave your device."}
+                    ? "This AI tool sends your input to Google Gemini / Groq via /api/undo. Do not upload sensitive personal secrets."
+                    : tool.engine === "server"
+                      ? "Fetches public http(s) URLs from our server (/api/net-undo) without AI."
+                      : "This tool runs locally in your browser. Files and numbers never leave your device."}
                 </p>
                 {tool.disclaimer && (
                   <p className="font-black text-black">{tool.disclaimer}</p>
@@ -599,19 +777,21 @@ export function ToolRunner({ tool }: { tool: ToolConfig }) {
               Input
             </h2>
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleTryExample}
-                disabled={loadingExample}
-                className="nb-btn bg-[#ffd23f] px-3 py-1.5 text-xs text-black"
-              >
-                {loadingExample ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Sparkles className="h-3.5 w-3.5" />
-                )}
-                <span>Try an example</span>
-              </button>
+              {hasExample && (
+                <button
+                  type="button"
+                  onClick={handleTryExample}
+                  disabled={loadingExample}
+                  className="nb-btn bg-[#ffd23f] px-3 py-1.5 text-xs text-black"
+                >
+                  {loadingExample ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-3.5 w-3.5" />
+                  )}
+                  <span>Try an example</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleStartOver}
@@ -624,6 +804,22 @@ export function ToolRunner({ tool }: { tool: ToolConfig }) {
           </div>
 
           <div className="p-5 sm:p-6">
+            {tool.inputType === "url" && (
+              <div>
+                <label htmlFor="tool-url-input" className="sr-only">
+                  URL input
+                </label>
+                <input
+                  id="tool-url-input"
+                  type="url"
+                  value={textInput}
+                  onChange={(e) => setTextInput(e.target.value)}
+                  placeholder={tool.inputPlaceholder ?? "https://..."}
+                  className="nb-input w-full px-3.5 py-3 font-mono text-sm font-bold text-black placeholder:text-black/45"
+                />
+              </div>
+            )}
+
             {(tool.inputType === "text" || tool.inputType === "text-or-image") && (
               <div>
                 <label htmlFor="tool-text-input" className="sr-only">
@@ -643,7 +839,8 @@ export function ToolRunner({ tool }: { tool: ToolConfig }) {
             {(tool.inputType === "image" ||
               tool.inputType === "text-or-image" ||
               tool.inputType === "pdf" ||
-              tool.inputType === "audio") && (
+              tool.inputType === "audio" ||
+              tool.inputType === "video") && (
               <div className={tool.inputType === "text-or-image" ? "mt-4" : ""}>
                 <label className="flex cursor-pointer flex-col items-center justify-center border-[3px] border-dashed border-black bg-[#fafaf8] px-4 py-7 text-center hover:bg-[#b8a1ff]/30 transition-colors">
                   <Upload className="h-6 w-6 text-black" strokeWidth={2.5} />
@@ -654,7 +851,9 @@ export function ToolRunner({ tool }: { tool: ToolConfig }) {
                         ? "Choose a PDF file (max 8 MB)"
                         : tool.inputType === "audio"
                           ? "Choose an audio file (max 8 MB)"
-                          : "Choose an image file (max 8 MB)"}
+                          : tool.inputType === "video"
+                            ? "Choose a screen recording video (MP4/WebM, max 8 MB)"
+                            : "Choose an image file (max 8 MB)"}
                   </span>
                   <span className="mt-1 text-xs font-bold uppercase text-black/60">
                     Click to browse from your device
@@ -675,6 +874,26 @@ export function ToolRunner({ tool }: { tool: ToolConfig }) {
                       alt="Selected input preview"
                       className="mx-auto max-h-64 w-auto object-contain"
                     />
+                  </div>
+                )}
+
+                {tool.id === "unshrink" && (
+                  <div className="mt-4 flex flex-wrap items-center gap-2 text-xs font-black uppercase">
+                    <span>Scale factor:</span>
+                    {([2, 4] as const).map((f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        onClick={() => setUpscaleFactor(f)}
+                        className={`border-2 border-black px-3 py-1 ${
+                          upscaleFactor === f
+                            ? "bg-black text-[#d9ff5b]"
+                            : "bg-white text-black"
+                        }`}
+                      >
+                        {f}×
+                      </button>
+                    ))}
                   </div>
                 )}
 
@@ -797,7 +1016,7 @@ export function ToolRunner({ tool }: { tool: ToolConfig }) {
               <button
                 type="button"
                 onClick={handleRun}
-                disabled={isLoading || isComingSoon}
+                disabled={isLoading || isBeta}
                 className="nb-btn bg-[#d9ff5b] px-6 py-3 text-sm text-black"
               >
                 {isLoading ? (
@@ -805,16 +1024,16 @@ export function ToolRunner({ tool }: { tool: ToolConfig }) {
                     <Loader2 className="h-4 w-4 animate-spin" />
                     <span>Undoing...</span>
                   </>
-                ) : isComingSoon ? (
-                  <span>Coming soon</span>
+                ) : isBeta ? (
+                  <span>Beta test</span>
                 ) : (
                   <span>Undo it</span>
                 )}
               </button>
 
-              {isComingSoon && (
-                <span className="text-xs font-bold text-black/65">
-                  This tool is scheduled in an upcoming phase. No fake results will be shown.
+              {isBeta && (
+                <span className="text-xs font-bold text-black/75">
+                  In Beta test — requires generative image synthesis (unavailable on current free-tier quotas).
                 </span>
               )}
             </div>
@@ -831,7 +1050,7 @@ export function ToolRunner({ tool }: { tool: ToolConfig }) {
           </div>
         </div>
 
-        {/* Text / Markdown / Mermaid Output */}
+        {/* Text / Markdown / Mermaid / Forensics / Unrecord / Unsearch Output */}
         {resultText !== null && (
           <div className="nb-card mt-6">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b-[3px] border-black bg-[#d9ff5b] px-4 py-2.5">
@@ -859,16 +1078,139 @@ export function ToolRunner({ tool }: { tool: ToolConfig }) {
             </div>
 
             <div className="p-5 sm:p-6">
+              {elaResult && <ElaForensicsCard ela={elaResult} />}
+
+              {videoFrames.length > 0 && (
+                <div className="mb-5 border-[3px] border-black bg-[#fafaf8] p-3.5">
+                  <p className="mb-2 text-xs font-black uppercase">
+                    Extracted Keyframes ({videoFrames.length})
+                  </p>
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                    {videoFrames.map((vf) => (
+                      <div key={vf.label} className="border-2 border-black bg-white p-1.5">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={vf.previewUrl}
+                          alt={`Frame at ${vf.label}`}
+                          className="h-24 w-full object-cover"
+                        />
+                        <p className="mt-1 font-mono text-[10px] font-black">{vf.label}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <ResultRenderer
                 tool={tool}
                 text={resultText}
                 openFoodFacts={openFoodFacts}
               />
+
+              {tool.id === "unsearch" && <UnsearchLinksCard resultText={resultText} />}
             </div>
           </div>
         )}
 
-        {/* Unprice Output */}
+        {unshortData && (
+          <div className="nb-card mt-6">
+            <div className="border-b-[3px] border-black bg-[#ffd23f] px-4 py-2.5">
+              <h2 className="text-xs font-black uppercase tracking-wider text-black">
+                Redirect Destination
+              </h2>
+            </div>
+            <div className="p-5 sm:p-6">
+              <UnshortOutput data={unshortData} />
+            </div>
+          </div>
+        )}
+
+        {unassetData && (
+          <div className="nb-card mt-6">
+            <div className="border-b-[3px] border-black bg-[#ffd23f] px-4 py-2.5">
+              <h2 className="text-xs font-black uppercase tracking-wider text-black">
+                Extracted Website Assets
+              </h2>
+            </div>
+            <div className="p-5 sm:p-6">
+              <UnassetOutput data={unassetData} />
+            </div>
+          </div>
+        )}
+
+        {unbeatResult && (
+          <div className="nb-card mt-6">
+            <div className="border-b-[3px] border-black bg-[#d9ff5b] px-4 py-2.5">
+              <h2 className="text-xs font-black uppercase tracking-wider text-black">
+                Tempo Analysis
+              </h2>
+            </div>
+            <div className="p-5 sm:p-6">
+              <UnbeatOutput result={unbeatResult} />
+            </div>
+          </div>
+        )}
+
+        {unnoiseResult && decodedAudioBuffer && (
+          <div className="nb-card mt-6">
+            <div className="border-b-[3px] border-black bg-[#d9ff5b] px-4 py-2.5">
+              <h2 className="text-xs font-black uppercase tracking-wider text-black">
+                Denoised Audio
+              </h2>
+            </div>
+            <div className="p-5 sm:p-6">
+              <UnnoiseOutput
+                originalBuffer={decodedAudioBuffer}
+                result={unnoiseResult}
+                fileName={file?.name || "audio"}
+              />
+            </div>
+          </div>
+        )}
+
+        {unmixResult && (
+          <div className="nb-card mt-6">
+            <div className="border-b-[3px] border-black bg-[#d9ff5b] px-4 py-2.5">
+              <h2 className="text-xs font-black uppercase tracking-wider text-black">
+                Separated Audio Tracks
+              </h2>
+            </div>
+            <div className="p-5 sm:p-6">
+              <UnmixOutput result={unmixResult} fileName={file?.name || "track"} />
+            </div>
+          </div>
+        )}
+
+        {unchordResult && (
+          <div className="nb-card mt-6">
+            <div className="border-b-[3px] border-black bg-[#d9ff5b] px-4 py-2.5">
+              <h2 className="text-xs font-black uppercase tracking-wider text-black">
+                Detected Chords
+              </h2>
+            </div>
+            <div className="p-5 sm:p-6">
+              <UnchordOutput result={unchordResult} />
+            </div>
+          </div>
+        )}
+
+        {processedImage && imagePreviewUrl && (
+          <div className="nb-card mt-6">
+            <div className="border-b-[3px] border-black bg-[#d9ff5b] px-4 py-2.5">
+              <h2 className="text-xs font-black uppercase tracking-wider text-black">
+                Processed Image
+              </h2>
+            </div>
+            <div className="p-5 sm:p-6">
+              <ImageCompareOutput
+                originalUrl={imagePreviewUrl}
+                result={processedImage}
+                downloadName={`${tool.id}-output.png`}
+              />
+            </div>
+          </div>
+        )}
+
         {unpriceResult && (
           <div className="nb-card mt-6">
             <div className="border-b-[3px] border-black bg-[#d9ff5b] px-4 py-2.5">
@@ -882,7 +1224,6 @@ export function ToolRunner({ tool }: { tool: ToolConfig }) {
           </div>
         )}
 
-        {/* Unloan Output */}
         {unloanResult && (
           <div className="nb-card mt-6">
             <div className="border-b-[3px] border-black bg-[#d9ff5b] px-4 py-2.5">
@@ -896,7 +1237,6 @@ export function ToolRunner({ tool }: { tool: ToolConfig }) {
           </div>
         )}
 
-        {/* Unspeed Output */}
         {tool.id === "unspeed" && decodedAudioBuffer && (
           <div className="nb-card mt-6">
             <div className="border-b-[3px] border-black bg-[#d9ff5b] px-4 py-2.5">
@@ -913,7 +1253,6 @@ export function ToolRunner({ tool }: { tool: ToolConfig }) {
           </div>
         )}
 
-        {/* Untone Output */}
         {tool.id === "untone" && untoneResult && decodedAudioBuffer && (
           <div className="nb-card mt-6">
             <div className="border-b-[3px] border-black bg-[#d9ff5b] px-4 py-2.5">
@@ -927,7 +1266,6 @@ export function ToolRunner({ tool }: { tool: ToolConfig }) {
           </div>
         )}
 
-        {/* Untag Output */}
         {tool.id === "untag" && untagResult && (
           <div className="nb-card mt-6">
             <div className="border-b-[3px] border-black bg-[#d9ff5b] px-4 py-2.5">
@@ -944,7 +1282,6 @@ export function ToolRunner({ tool }: { tool: ToolConfig }) {
           </div>
         )}
 
-        {/* Unscan Output */}
         {tool.id === "unscan" && unscanResult && (
           <div className="nb-card mt-6">
             <div className="border-b-[3px] border-black bg-[#d9ff5b] px-4 py-2.5">
@@ -958,7 +1295,6 @@ export function ToolRunner({ tool }: { tool: ToolConfig }) {
           </div>
         )}
 
-        {/* Unpalette Output */}
         {tool.id === "unpalette" && unpaletteSwatches.length > 0 && (
           <div className="nb-card mt-6">
             <div className="border-b-[3px] border-black bg-[#d9ff5b] px-4 py-2.5">
@@ -972,7 +1308,6 @@ export function ToolRunner({ tool }: { tool: ToolConfig }) {
           </div>
         )}
 
-        {/* Ungradient Output */}
         {tool.id === "ungradient" && showGradientPicker && imagePreviewUrl && (
           <div className="nb-card mt-6">
             <div className="border-b-[3px] border-black bg-[#d9ff5b] px-4 py-2.5">
@@ -986,7 +1321,6 @@ export function ToolRunner({ tool }: { tool: ToolConfig }) {
           </div>
         )}
 
-        {/* Unbind PDF Pages Output */}
         {pdfPages.length > 0 && (
           <div className="nb-card mt-6">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b-[3px] border-black bg-[#d9ff5b] px-4 py-3">

@@ -1,4 +1,4 @@
-export type ToolEngine = "ai" | "browser";
+export type ToolEngine = "ai" | "browser" | "server";
 
 export type ToolCategory =
   | "Language & Text"
@@ -13,6 +13,8 @@ export type ToolInputType =
   | "text-or-image"
   | "pdf"
   | "audio"
+  | "video"
+  | "url"
   | "numbers-price"
   | "numbers-loan";
 
@@ -32,15 +34,28 @@ export type ToolOutputLayout =
   | "tone-meter"
   | "qr-result"
   | "metadata-clean"
-  | "calculation";
+  | "calculation"
+  | "url-hops"
+  | "asset-list"
+  | "bpm-meter"
+  | "chord-timeline"
+  | "image-compare"
+  | "forensics";
 
-export type ToolStatus = "ready" | "coming_soon";
+export type ToolStatus = "ready" | "beta";
 
 export interface ToolExampleInput {
   label?: string;
   text?: string;
   imageUrl?: string;
-  sampleType?: "pdf" | "audio-speed" | "audio-tone";
+  sampleType?:
+    | "pdf"
+    | "audio-speed"
+    | "audio-tone"
+    | "audio-beat"
+    | "audio-noise"
+    | "audio-mix"
+    | "audio-chord";
   fields?: Record<string, string>;
 }
 
@@ -809,6 +824,320 @@ export const TOOLS: ToolConfig[] = [
     icon: "AudioLines",
     status: "ready",
     disclaimer: "Runs 100% in your browser via Web Audio API autocorrelation/FFT.",
+  },
+
+  // =========================================================
+  // BATCH 2 TOOLS (41 - 57)
+  // =========================================================
+  {
+    id: "unshort",
+    name: "Unshort",
+    description: "Reveal the real destination URL and redirect chain behind a shortened link.",
+    category: "Everyday & Safety",
+    engine: "server",
+    inputType: "url",
+    aiInstruction: "",
+    outputLayout: "url-hops",
+    exampleInput: {
+      text: "https://httpbin.org/redirect/2",
+    },
+    icon: "Link2",
+    status: "ready",
+    disclaimer:
+      "Follows public HTTP redirects server-side without opening the page in your browser.",
+    inputPlaceholder: "Paste a shortened URL (e.g. https://bit.ly/... or https://t.co/...)",
+  },
+  {
+    id: "unclickbait",
+    name: "Unclickbait",
+    description: "Cut through a clickbait headline or article link to get the direct answer.",
+    category: "Language & Text",
+    engine: "ai",
+    inputType: "text",
+    aiInstruction:
+      "The user gave a clickbait headline, teaser post, or article URL (whose readable text may be attached). Give the direct, no-fluff factual answer in 1-2 sentences right at the top. If only a headline was supplied and the hidden fact is unknown without reading the article or searching, state clearly what the headline is withholding and avoid inventing facts.",
+    outputLayout: "plain-rewrite",
+    exampleInput: {
+      text: "Doctors Are Shocked By This One 3-Ingredient Morning Drink That Melts Belly Fat While You Sleep — See Why Nobody Told You!",
+    },
+    icon: "Newspaper",
+    status: "ready",
+    inputPlaceholder: "Paste a clickbait headline or article URL...",
+  },
+  {
+    id: "unsubscribe",
+    name: "Unsubscribe",
+    description: "Find exact step-by-step instructions to cancel a subscription or service.",
+    category: "Everyday & Safety",
+    engine: "ai",
+    inputType: "text",
+    aiInstruction:
+      "Provide clear, accurate step-by-step instructions to cancel the named subscription or service (including web vs Apple App Store / Google Play billing paths). STRICT ACCURACY RULE: Never invent or guess an unverified URL. Only mention a URL if it was provided by the user or fetched in context; otherwise guide the user by exact menu names (e.g., Account > Billing > Cancel Plan).",
+    outputLayout: "structured-sections",
+    exampleInput: {
+      text: "Adobe Creative Cloud",
+    },
+    icon: "UserMinus",
+    status: "ready",
+    disclaimer: "Menus vary by region and billing platform (Web vs App Store / Google Play).",
+    inputPlaceholder: "Enter a service name or paste its billing/help page URL...",
+  },
+  {
+    id: "unbeat",
+    name: "Unbeat",
+    description: "Measure the tempo (BPM) of a song with a synced metronome preview.",
+    category: "Numbers & Files",
+    engine: "browser",
+    inputType: "audio",
+    aiInstruction: "",
+    outputLayout: "bpm-meter",
+    exampleInput: {
+      sampleType: "audio-beat",
+      label: "Sample 120 BPM drum pulse WAV",
+    },
+    icon: "Activity",
+    status: "ready",
+    disclaimer: "Runs 100% in your browser via Web Audio onset autocorrelation.",
+  },
+  {
+    id: "unrecord",
+    name: "Unrecord",
+    description: "Turn a screen recording into a written step-by-step how-to guide.",
+    category: "Code & Concepts",
+    engine: "ai",
+    inputType: "video",
+    aiInstruction:
+      "You are given chronological keyframe screenshots captured from a user's screen recording. Write a clean, numbered list of step-by-step instructions describing the exact UI actions shown across the frames (buttons clicked, menus opened, fields typed, settings changed). Only describe what is visibly shown.",
+    outputLayout: "structured-sections",
+    exampleInput: {
+      label: "Upload an MP4 or WebM screen recording (max 8 MB)",
+    },
+    icon: "Video",
+    status: "ready",
+    disclaimer:
+      "Keyframes are extracted locally in your browser before sending screenshots to AI.",
+    acceptsExtraContext: true,
+    extraContextPlaceholder: "Optional: what task was the recording demonstrating?",
+  },
+  {
+    id: "unasset",
+    name: "Unasset",
+    description: "Extract downloadable images, icons, media, and file links from a webpage.",
+    category: "Code & Concepts",
+    engine: "server",
+    inputType: "url",
+    aiInstruction: "",
+    outputLayout: "asset-list",
+    exampleInput: {
+      text: "https://example.com",
+    },
+    icon: "FolderDown",
+    status: "ready",
+    disclaimer:
+      "Fetches public HTML server-side to list linked images, icons, media, and downloads.",
+    inputPlaceholder: "Enter a webpage URL (e.g. https://example.com)...",
+  },
+  {
+    id: "unsing",
+    name: "Unsing",
+    description: "Transcribe sung vocals or speech from an audio file into written lyrics.",
+    category: "Language & Text",
+    engine: "ai",
+    inputType: "audio",
+    aiInstruction:
+      "Transcribe the sung lyrics or spoken words from the uploaded audio clip cleanly without inventing lines.",
+    outputLayout: "plain-rewrite",
+    exampleInput: {
+      sampleType: "audio-speed",
+      label: "Sample audio clip",
+    },
+    icon: "Mic",
+    status: "ready",
+    disclaimer: "Sends audio to Groq Whisper / Gemini for transcription (max 8 MB).",
+  },
+  {
+    id: "unshrink",
+    name: "Unshrink",
+    description: "Upscale a small or blurry image 2×/4× with sharpening in the browser.",
+    category: "Visual & Design",
+    engine: "browser",
+    inputType: "image",
+    aiInstruction: "",
+    outputLayout: "image-compare",
+    exampleInput: {
+      imageUrl: "/examples/unbox.svg",
+      label: "Sample low-res graphic",
+    },
+    icon: "Maximize2",
+    status: "ready",
+    disclaimer:
+      "Runs 100% in your browser using high-quality resampling + unsharp mask sharpening.",
+  },
+  {
+    id: "uncolourless",
+    name: "Uncolourless",
+    description: "Colorize black-and-white photos into full-colour pictures.",
+    category: "Visual & Design",
+    engine: "ai",
+    inputType: "image",
+    aiInstruction: "Colorize a monochrome photo into realistic natural colour.",
+    outputLayout: "image-compare",
+    exampleInput: {
+      imageUrl: "/examples/unsketch.svg",
+      label: "Sample monochrome sketch",
+    },
+    icon: "Contrast",
+    status: "beta",
+    disclaimer:
+      "Beta test: requires a generative image-to-image model (unavailable on current free-tier quotas).",
+  },
+  {
+    id: "unfade",
+    name: "Unfade",
+    description: "Restore washed-out contrast and colour casts in faded photographs.",
+    category: "Visual & Design",
+    engine: "browser",
+    inputType: "image",
+    aiInstruction: "",
+    outputLayout: "image-compare",
+    exampleInput: {
+      imageUrl: "/examples/unfade.svg",
+      label: "Sample faded warm-cast photo",
+    },
+    icon: "SunMedium",
+    status: "ready",
+    disclaimer:
+      "Runs locally via per-channel histogram auto-levels & sharpening. Does not repair physical tears.",
+  },
+  {
+    id: "unnoise",
+    name: "Unnoise",
+    description: "Strip steady background hiss and hum from an audio recording.",
+    category: "Numbers & Files",
+    engine: "browser",
+    inputType: "audio",
+    aiInstruction: "",
+    outputLayout: "audio-player",
+    exampleInput: {
+      sampleType: "audio-noise",
+      label: "Sample noisy 440 Hz tone with hiss",
+    },
+    icon: "VolumeX",
+    status: "ready",
+    disclaimer: "Runs 100% in your browser using STFT spectral subtraction + 80 Hz high-pass filter.",
+  },
+  {
+    id: "uncrop",
+    name: "Uncrop",
+    description: "Use AI to extend a cropped photo outward beyond its original edges.",
+    category: "Visual & Design",
+    engine: "ai",
+    inputType: "image",
+    aiInstruction: "Outpaint an image beyond its original borders.",
+    outputLayout: "image-compare",
+    exampleInput: {
+      imageUrl: "/examples/unprompt.svg",
+      label: "Sample cropped scene",
+    },
+    icon: "Crop",
+    status: "beta",
+    disclaimer:
+      "Beta test: requires a generative AI outpainting model (unavailable on current free-tier quotas).",
+  },
+  {
+    id: "unfilter",
+    name: "Unfilter",
+    description: "Estimate the unfiltered original by neutralizing heavy colour tint filters.",
+    category: "Visual & Design",
+    engine: "browser",
+    inputType: "image",
+    aiInstruction: "",
+    outputLayout: "image-compare",
+    exampleInput: {
+      imageUrl: "/examples/unfilter.svg",
+      label: "Sample sepia-tinted photo",
+    },
+    icon: "SlidersHorizontal",
+    status: "ready",
+    disclaimer:
+      "Best estimate: runs locally using Gray-World white balance and luminance normalization.",
+  },
+  {
+    id: "unfake",
+    name: "Unfake",
+    description: "Inspect an image for AI-generation artifacts, metadata clues, and ELA patterns.",
+    category: "Everyday & Safety",
+    engine: "ai",
+    inputType: "image",
+    aiInstruction:
+      "Inspect the uploaded image carefully for visual signs of AI generation or photo manipulation (anatomy/fingers, distorted text, impossible reflections, lighting/shadow mismatches, repetitive textures, overly smooth skin/edges). STRICT HONESTY RULE: Never claim 100% certainty. Report observed indicators clearly under: 1) **Forensic Assessment** (Strong AI/edit indicators / Mixed signals / No obvious visual artifacts found), 2) **Specific Visual Clues**, 3) **Limitations** (compression or resizing can hide or mimic artifacts).",
+    outputLayout: "forensics",
+    exampleInput: {
+      imageUrl: "/examples/unprompt.svg",
+      label: "Sample synthetic scene",
+    },
+    icon: "ShieldCheck",
+    status: "ready",
+    disclaimer:
+      "Combines browser Error Level Analysis (ELA) + EXIF metadata check with AI visual inspection. Results are indicators, not proof.",
+    acceptsExtraContext: true,
+    extraContextPlaceholder: "Optional: where did this image come from?",
+  },
+  {
+    id: "unmix",
+    name: "Unmix",
+    description: "Separate a stereo song into center-focused vocals and side instrumental WAVs.",
+    category: "Numbers & Files",
+    engine: "browser",
+    inputType: "audio",
+    aiInstruction: "",
+    outputLayout: "audio-player",
+    exampleInput: {
+      sampleType: "audio-mix",
+      label: "Sample stereo mix (centered vocal + wide synth)",
+    },
+    icon: "Layers",
+    status: "ready",
+    disclaimer:
+      "Runs locally via stereo Mid/Side separation. Works best on stereo tracks with center-panned vocals.",
+  },
+  {
+    id: "unchord",
+    name: "Unchord",
+    description: "Analyse an audio clip's chromagram to detect the musical chords played.",
+    category: "Numbers & Files",
+    engine: "browser",
+    inputType: "audio",
+    aiInstruction: "",
+    outputLayout: "chord-timeline",
+    exampleInput: {
+      sampleType: "audio-chord",
+      label: "Sample C → G → Am → F chord progression WAV",
+    },
+    icon: "Music",
+    status: "ready",
+    disclaimer: "Runs 100% in your browser via 12-bin Goertzel chromagram template matching.",
+  },
+  {
+    id: "unsearch",
+    name: "Unsearch",
+    description: "Identify what is in a photo and launch reverse image/web searches.",
+    category: "Visual & Design",
+    engine: "ai",
+    inputType: "image",
+    aiInstruction:
+      "Identify the exact subject, artwork, product, brand, landmark, or transcribed text shown in this image to help the user find its original source. Provide: 1) **Likely Subject / Source**, 2) **Visible Identifying Text or Marks**, 3) **Key Details for Verification**.",
+    outputLayout: "structured-sections",
+    exampleInput: {
+      imageUrl: "/examples/unbox.svg",
+      label: "Sample product/object photo",
+    },
+    icon: "SearchCheck",
+    status: "ready",
+    disclaimer:
+      "Identifies subjects via AI and generates reverse-search launch links (Google Images, TinEye, Yandex).",
+    acceptsExtraContext: true,
+    extraContextPlaceholder: "Optional: what are you hoping to find about this image?",
   },
 ];
 

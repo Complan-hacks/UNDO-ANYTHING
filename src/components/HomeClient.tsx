@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ArrowRight,
   Cpu,
+  Globe,
   HardDrive,
   Search,
   X,
@@ -34,6 +35,10 @@ function inputTypeLabel(inputType: ToolConfig["inputType"]): string {
       return "PDF";
     case "audio":
       return "Audio";
+    case "video":
+      return "Video";
+    case "url":
+      return "URL";
     case "numbers-price":
     case "numbers-loan":
       return "Numbers";
@@ -49,10 +54,10 @@ const CATEGORY_ACCENT: Record<ToolCategory, { bg: string; img: string; label: st
 };
 
 const TAPE_ITEMS = [
-  "40 UNDO TOOLS",
-  "30 AI BREAKDOWNS",
-  "10 BROWSER-ONLY",
-  "TEXT · IMAGE · PDF · AUDIO",
+  `${TOOLS.length} UNDO TOOLS`,
+  `${TOOLS.filter((t) => t.engine === "ai").length} AI TOOLS`,
+  `${TOOLS.filter((t) => t.engine === "browser").length} BROWSER-ONLY`,
+  "TEXT · IMAGE · VIDEO · PDF · AUDIO",
   "ZERO LOGIN",
   "8 MB MAX FILE",
 ];
@@ -61,6 +66,10 @@ export function HomeClient() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<"All" | ToolCategory>("All");
   const [engineFilter, setEngineFilter] = useState<EngineFilter>("all");
+
+  const aiCount = TOOLS.filter((t) => t.engine === "ai").length;
+  const browserCount = TOOLS.filter((t) => t.engine === "browser").length;
+  const serverCount = TOOLS.filter((t) => t.engine === "server").length;
 
   const filteredTools = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -120,8 +129,8 @@ export function HomeClient() {
               </p>
 
               <p className="mt-5 max-w-lg text-base font-semibold leading-relaxed text-black sm:text-lg">
-                <strong>40 single-purpose reverse tools.</strong> Decode slang, recipes,
-                receipts, errors, PDFs, audio speed, and loans—no login, no database.
+                <strong>{TOOLS.length} single-purpose reverse tools.</strong> Decode slang, recipes,
+                receipts, links, videos, PDFs, audio, and loans—no login, no database.
               </p>
 
               {/* Search Bar */}
@@ -134,7 +143,7 @@ export function HomeClient() {
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search 40 tools (receipt, PDF, slang, loan)..."
+                  placeholder={`Search ${TOOLS.length} tools (receipt, PDF, BPM, link, loan)...`}
                   aria-label="Search tools"
                   className="nb-input w-full py-3.5 pl-10 pr-10 text-sm font-bold text-black placeholder:font-semibold placeholder:text-black/45"
                 />
@@ -162,7 +171,7 @@ export function HomeClient() {
                   href="#all-tools"
                   className="nb-btn bg-white px-5 py-3 text-xs sm:text-sm text-black"
                 >
-                  <span>Browse all 40</span>
+                  <span>Browse all {TOOLS.length}</span>
                 </a>
               </div>
             </div>
@@ -264,8 +273,9 @@ export function HomeClient() {
               {(
                 [
                   { id: "all", label: "All engines" },
-                  { id: "ai", label: "AI (30)" },
-                  { id: "browser", label: "Browser-only (10)" },
+                  { id: "ai", label: `AI (${aiCount})` },
+                  { id: "browser", label: `Browser-only (${browserCount})` },
+                  { id: "server", label: `Web fetch (${serverCount})` },
                 ] as const
               ).map((option) => (
                 <button
@@ -336,7 +346,11 @@ export function HomeClient() {
                     <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
                       {group.tools.map((tool) => {
                         const barColor =
-                          tool.engine === "browser" ? "bg-[#d9ff5b]" : style.bg;
+                          tool.engine === "browser"
+                            ? "bg-[#d9ff5b]"
+                            : tool.engine === "server"
+                              ? "bg-[#ffd23f]"
+                              : style.bg;
                         return (
                           <Link
                             key={tool.id}
@@ -358,6 +372,11 @@ export function HomeClient() {
                                     <>
                                       <HardDrive className="h-2.5 w-2.5" />
                                       Browser
+                                    </>
+                                  ) : tool.engine === "server" ? (
+                                    <>
+                                      <Globe className="h-2.5 w-2.5" />
+                                      Web
                                     </>
                                   ) : (
                                     <>
@@ -381,9 +400,9 @@ export function HomeClient() {
                                     <h4 className="text-xl font-black tracking-[-0.03em] text-black">
                                       {tool.name}
                                     </h4>
-                                    {tool.status === "coming_soon" && (
+                                    {tool.status === "beta" && (
                                       <span className="inline-block border-2 border-black bg-[#ffd23f] px-1.5 py-0.5 text-[10px] font-black uppercase">
-                                        Coming soon
+                                        Beta test
                                       </span>
                                     )}
                                   </div>
