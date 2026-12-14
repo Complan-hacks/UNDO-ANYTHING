@@ -18,6 +18,7 @@ import {
 import { getToolById, type ToolConfig } from "@/config/tools";
 import { ToolIcon } from "@/components/ToolIcon";
 import { decodeQrFromImage } from "@/lib/browser-tools/imageTools";
+import { prepareImageForAiUpload } from "@/lib/uploadCompress";
 
 const MAX_FILE_BYTES = 8 * 1024 * 1024; // 8 MB
 
@@ -247,9 +248,10 @@ export function SmartDropBox() {
             qrFound = false;
           }
 
+          const compressed = await prepareImageForAiUpload(nextFile);
           const form = new FormData();
           form.append("toolId", "smart-drop-suggest");
-          form.append("file", nextFile);
+          form.append("file", compressed);
           const res = await fetch("/api/undo", { method: "POST", body: form });
           const data = (await res.json()) as {
             summary?: string;

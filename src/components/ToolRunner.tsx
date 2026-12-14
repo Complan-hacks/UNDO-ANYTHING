@@ -79,6 +79,10 @@ import {
   type UntagResult,
 } from "@/lib/browser-tools/imageTools";
 import { extractVideoKeyframes, type ExtractedVideoFrame } from "@/lib/browser-tools/video";
+import {
+  prepareAudioForAiUpload,
+  prepareImageForAiUpload,
+} from "@/lib/uploadCompress";
 import type { ExtractedAsset, RedirectHop } from "@/app/api/net-undo/route";
 
 const MAX_FILE_BYTES = 8 * 1024 * 1024; // 8 MB
@@ -425,7 +429,11 @@ export function ToolRunner({ tool }: { tool: ToolConfig }) {
               .join(" | ")
           );
         } else if (file) {
-          form.append("file", file);
+          const preparedFile =
+            tool.id === "unsing"
+              ? await prepareAudioForAiUpload(file)
+              : await prepareImageForAiUpload(file);
+          form.append("file", preparedFile);
         }
 
         if (tool.id === "unfake" && file) {
