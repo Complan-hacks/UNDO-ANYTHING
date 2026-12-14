@@ -26,7 +26,7 @@ Most tools on the internet help you *make* things—turn images into PDFs, write
 ## Key Highlights
 
 - **Universal Smart Drop Box:** Don't know which tool you need? Drop any text, image, PDF, or audio file into the home page. The platform detects the file type locally, understands the content, and instantly recommends the **top 3 "Un-" tools** for the job.
-- **40 Working Tools, One Unified Engine:** Powered by a single config-driven architecture. All 30 AI tools route through one streamlined `/api/undo` endpoint, while 10 browser-native tools run entirely client-side.
+- **55 Working Tools, One Unified Engine:** Powered by a single config-driven architecture. All 30 AI tools route through one streamlined `/api/undo` endpoint, while 10 browser-native tools run entirely client-side.
 - **Privacy-First Browser Tools:** All 10 non-AI tools (PDF splitting, metadata stripping, QR decoding, audio speed restoration, loan/price math) execute **100% in your browser**. Your files never leave your device.
 - **Built-in Safety & Honesty Guardrails:** Designed like a real product, not a reckless AI wrapper—featuring Open Food Facts integration, explicit "best guess" labels for estimates, chemical-mixing warnings, and prompt-injection defense.
 
